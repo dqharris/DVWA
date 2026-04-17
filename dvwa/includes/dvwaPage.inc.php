@@ -223,7 +223,8 @@ function dvwaSecurityLevelSet( $pSecurityLevel ) {
 		$httponly = false;
 	}
 
-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
+	$secure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+	setcookie( 'security', $pSecurityLevel, 0, "/", "", $secure, $httponly );
 	$_COOKIE['security'] = $pSecurityLevel;
 }
 
@@ -386,6 +387,8 @@ function dvwaHtmlEcho( $pPage ) {
 	Header( 'Content-Type: text/html;charset=utf-8' );     // TODO- proper XHTML headers...
 	Header( 'Expires: Tue, 23 Jun 2009 12:00:00 GMT' );    // Date in the past
 
+	$pageTitle = htmlspecialchars( $pPage['title'], ENT_QUOTES, 'UTF-8' );
+
 	echo "<!DOCTYPE html>
 
 <html lang=\"en-GB\">
@@ -393,7 +396,7 @@ function dvwaHtmlEcho( $pPage ) {
 	<head>
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>{$pageTitle}</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/main.css\" />
 
@@ -458,6 +461,8 @@ function dvwaHelpHtmlEcho( $pPage ) {
 	Header( 'Content-Type: text/html;charset=utf-8' );     // TODO- proper XHTML headers...
 	Header( 'Expires: Tue, 23 Jun 2009 12:00:00 GMT' );    // Date in the past
 
+	$pageTitle = htmlspecialchars( $pPage['title'], ENT_QUOTES, 'UTF-8' );
+
 	echo "<!DOCTYPE html>
 
 <html lang=\"en-GB\">
@@ -466,7 +471,7 @@ function dvwaHelpHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>{$pageTitle}</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/help.css\" />
 
@@ -494,6 +499,8 @@ function dvwaSourceHtmlEcho( $pPage ) {
 	Header( 'Content-Type: text/html;charset=utf-8' );     // TODO- proper XHTML headers...
 	Header( 'Expires: Tue, 23 Jun 2009 12:00:00 GMT' );    // Date in the past
 
+	$pageTitle = htmlspecialchars( $pPage['title'], ENT_QUOTES, 'UTF-8' );
+
 	echo "<!DOCTYPE html>
 
 <html lang=\"en-GB\">
@@ -502,7 +509,7 @@ function dvwaSourceHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>{$pageTitle}</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/source.css\" />
 
@@ -601,8 +608,14 @@ function dvwaDatabaseConnect() {
 
 
 function dvwaRedirect( $pLocation ) {
+	// Prevent open redirect (CWE-601) by stripping scheme/host and keeping only relative path
+	$parsed = parse_url( $pLocation );
+	$safe = ( $parsed['path'] ?? '/' );
+	if ( !empty( $parsed['query'] ) )    { $safe .= '?' . $parsed['query']; }
+	if ( !empty( $parsed['fragment'] ) ) { $safe .= '#' . $parsed['fragment']; }
+
 	session_commit();
-	header( "Location: {$pLocation}" );
+	header( "Location: {$safe}" );
 	exit;
 }
 

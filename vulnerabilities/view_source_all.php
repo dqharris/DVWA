@@ -8,8 +8,17 @@ dvwaPageStartup(array('authenticated'));
 $page = dvwaPageNewGrab();
 $page['title'] = 'Source' . $page['title_separator'] . $page['title'];
 
+// Allowlist of valid vulnerability module IDs to prevent path traversal (CWE-23)
+$allowed_ids = array('fi', 'brute', 'csrf', 'exec', 'sqli', 'sqli_blind', 'upload', 'xss_r', 'xss_s', 'weak_id', 'javascript', 'authbypass', 'open_redirect', 'bac', 'captcha', 'cryptography', 'csp', 'api');
+
 if (array_key_exists("id", $_GET)) {
 	$id = $_GET['id'];
+
+	if (!in_array($id, $allowed_ids, true)) {
+		$page['body'] = "<p>Invalid module identifier.</p>";
+		dvwaSourceHtmlEcho($page);
+		exit;
+	}
 
 	$lowsrc = @file_get_contents("./{$id}/source/low.php");
 	$lowsrc = str_replace(array('$html .='), array('echo'), $lowsrc);
