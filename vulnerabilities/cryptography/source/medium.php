@@ -7,7 +7,7 @@ function decrypt ($ciphertext, $key) {
 	return $e;
 }
 
-$key = "ik ben een aardbei";
+$key = getenv('AES_DEMO_KEY') ?: "ik ben een aardbei";
 
 $errors = "";
 $success = "";

@@ -1,10 +1,11 @@
 <?php
 
 if (array_key_exists ("redirect", $_GET) && $_GET['redirect'] != "") {
-	if (preg_match ("/http:\/\/|https:\/\//i", $_GET['redirect'])) {
+	// Block absolute URLs AND protocol-relative URLs to prevent open redirect (CWE-601)
+	if (preg_match ("/^(https?:)?\/\//i", $_GET['redirect'])) {
 		http_response_code (500);
 		?>
-		<p>Absolute URLs not allowed.</p>
+		<p>Absolute or protocol-relative URLs not allowed.</p>
 		<?php
 		exit;
 	} else {

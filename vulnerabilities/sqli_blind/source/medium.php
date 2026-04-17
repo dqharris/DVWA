@@ -7,12 +7,14 @@ if( isset( $_POST[ 'Submit' ]  ) ) {
 
 	switch ($_DVWA['SQLI_DB']) {
 		case MYSQL:
-			$id = ((isset($GLOBALS["___mysqli_ston"]) && is_object($GLOBALS["___mysqli_ston"])) ? mysqli_real_escape_string($GLOBALS["___mysqli_ston"],  $id ) : ((trigger_error("[MySQLConverterToo] Fix the mysql_escape_string() call! This code does not work.", E_USER_ERROR)) ? "" : ""));
-
-			// Check database
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = $id;";
+			// Use prepared statement with integer binding to prevent SQL injection (CWE-89)
+			// Note: mysqli_real_escape_string is insufficient without quotes around the value
 			try {
-				$result = mysqli_query($GLOBALS["___mysqli_ston"],  $query ); // Removed 'or die' to suppress mysql errors
+				$stmt = mysqli_prepare($GLOBALS["___mysqli_ston"], "SELECT first_name, last_name FROM users WHERE user_id = ?");
+				$id_int = intval($id);
+				mysqli_stmt_bind_param($stmt, 'i', $id_int);
+				mysqli_stmt_execute($stmt);
+				$result = mysqli_stmt_get_result($stmt);
 			} catch (Exception $e) {
 				print "There was an error.";
 				exit;
@@ -21,20 +23,23 @@ if( isset( $_POST[ 'Submit' ]  ) ) {
 			$exists = false;
 			if ($result !== false) {
 				try {
-					$exists = (mysqli_num_rows( $result ) > 0); // The '@' character suppresses errors
+					$exists = (mysqli_num_rows( $result ) > 0);
 				} catch(Exception $e) {
 					$exists = false;
 				}
 			}
-			
+			mysqli_stmt_close($stmt);
+
 			break;
 		case SQLITE:
 			global $sqlite_db_connection;
-			
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = $id;";
+
+			// Use prepared statement to prevent SQL injection (CWE-89)
 			try {
-				$results = $sqlite_db_connection->query($query);
-				$row = $results->fetchArray();
+				$stmt = $sqlite_db_connection->prepare("SELECT first_name, last_name FROM users WHERE user_id = ?");
+				$stmt->bindValue(1, intval($id), SQLITE3_INTEGER);
+				$results = $stmt->execute();
+				$row = $results ? $results->fetchArray() : false;
 				$exists = $row !== false;
 			} catch(Exception $e) {
 				$exists = false;

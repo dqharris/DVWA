@@ -3,10 +3,14 @@ if (!defined('DVWA_WEB_PAGE_TO_ROOT')) {
     define('DVWA_WEB_PAGE_TO_ROOT', '../../../');
 }
 
-// Get current user's ID
-$query = "SELECT user_id FROM users WHERE user = '" . dvwaCurrentUser() . "';";
-$result = mysqli_query($GLOBALS["___mysqli_ston"], $query);
-$current_user_id = ($result && mysqli_num_rows($result) > 0) ? mysqli_fetch_assoc($result)['user_id'] : 0;
+// Get current user's ID — use prepared statement to prevent SQL injection (CWE-89)
+$current_user = dvwaCurrentUser();
+$stmt_cu = mysqli_prepare($GLOBALS["___mysqli_ston"], "SELECT user_id FROM users WHERE user = ?");
+mysqli_stmt_bind_param($stmt_cu, 's', $current_user);
+mysqli_stmt_execute($stmt_cu);
+$result_cu = mysqli_stmt_get_result($stmt_cu);
+$current_user_id = ($result_cu && mysqli_num_rows($result_cu) > 0) ? mysqli_fetch_assoc($result_cu)['user_id'] : 0;
+mysqli_stmt_close($stmt_cu);
 
 // Basic attempt at access control (but easily bypassed)
 $html = "";
@@ -17,16 +21,25 @@ if (isset($_GET['action']) && isset($_GET['user_id'])) {
         $id = $_GET['user_id'];
         $user_exists = false;
         
-        // Check if user exists first
-        $check_query = "SELECT user_id FROM users WHERE user_id = '$id'";
-        $check_result = mysqli_query($GLOBALS["___mysqli_ston"], $check_query);
+        // Check if user exists first — use prepared statement (CWE-89)
+        $check_stmt = mysqli_prepare($GLOBALS["___mysqli_ston"], "SELECT user_id FROM users WHERE user_id = ?");
+        $id_int = intval($id);
+        mysqli_stmt_bind_param($check_stmt, 'i', $id_int);
+        mysqli_stmt_execute($check_stmt);
+        $check_result = mysqli_stmt_get_result($check_stmt);
+        mysqli_stmt_close($check_stmt);
         $user_exists = ($check_result && mysqli_num_rows($check_result) > 0);
         
         // "Secure" check that's easily bypassed
         if (isset($_GET['token']) && $_GET['token'] == 'user_token') {
             if ($user_exists) {
-                $query = "SELECT first_name, last_name, user_id, avatar FROM users WHERE user_id = '$id';";
-                $result = mysqli_query($GLOBALS["___mysqli_ston"], $query);
+                // Use prepared statement (CWE-89)
+                $sel_stmt = mysqli_prepare($GLOBALS["___mysqli_ston"], "SELECT first_name, last_name, user_id, avatar FROM users WHERE user_id = ?");
+                $id_int = intval($id);
+                mysqli_stmt_bind_param($sel_stmt, 'i', $id_int);
+                mysqli_stmt_execute($sel_stmt);
+                $result = mysqli_stmt_get_result($sel_stmt);
+                mysqli_stmt_close($sel_stmt);
                 
                 if ($result && mysqli_num_rows($result) > 0) {
                     $row = mysqli_fetch_assoc($result);
@@ -65,12 +78,18 @@ if (isset($_GET['action']) && isset($_GET['user_id'])) {
                 mysqli_query($GLOBALS["___mysqli_ston"], $create_table);
             }
             
-            // Log the access attempt - only log numeric target_id
-            $ip = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['REMOTE_ADDR'];
-            $target_id = $user_exists ? $id : 0; // Use 0 for non-existent users
-            $log_query = "INSERT INTO bac_log (user_id, target_id, ip_address) VALUES 
-                        ({$current_user_id}, {$target_id}, '{$ip}')";
-            mysqli_query($GLOBALS["___mysqli_ston"], $log_query);
+            // Log the access attempt - validate IP and use prepared statement (CWE-89)
+            $raw_ip = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['REMOTE_ADDR'];
+            $ip = filter_var(trim(explode(',', $raw_ip)[0]), FILTER_VALIDATE_IP) ?: '0.0.0.0';
+            $target_id = $user_exists ? intval($id) : 0;
+            $log_stmt = mysqli_prepare(
+                $GLOBALS["___mysqli_ston"],
+                "INSERT INTO bac_log (user_id, target_id, ip_address) VALUES (?, ?, ?)"
+            );
+            $cu_id = intval($current_user_id);
+            mysqli_stmt_bind_param($log_stmt, 'iis', $cu_id, $target_id, $ip);
+            mysqli_stmt_execute($log_stmt);
+            mysqli_stmt_close($log_stmt);
         } catch (Exception $e) {
             // Silently fail if logging doesn't work
         }

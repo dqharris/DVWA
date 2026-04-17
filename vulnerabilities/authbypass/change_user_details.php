@@ -44,8 +44,22 @@ try {
 	exit;
 }
 
-$query = "UPDATE users SET first_name = '" . $data->first_name . "', last_name = '" .  $data->surname . "' where user_id = " . $data->id . "";
-$result = mysqli_query($GLOBALS["___mysqli_ston"],  $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '</pre>' );
+// Use prepared statement to prevent SQL injection (CWE-89)
+$stmt = mysqli_prepare(
+    $GLOBALS["___mysqli_ston"],
+    "UPDATE users SET first_name = ?, last_name = ? WHERE user_id = ?"
+);
+$first_name = $data->first_name;
+$surname    = $data->surname;
+$user_id    = intval($data->id);
+mysqli_stmt_bind_param($stmt, 'ssi', $first_name, $surname, $user_id);
+$success = mysqli_stmt_execute($stmt);
+mysqli_stmt_close($stmt);
+
+if (!$success) {
+    print json_encode(array("result" => "fail", "error" => "Database error"));
+    exit;
+}
 
 print json_encode (array ("result" => "ok"));
 exit;
