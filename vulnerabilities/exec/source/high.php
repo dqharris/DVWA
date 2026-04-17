@@ -4,21 +4,15 @@ if( isset( $_POST[ 'Submit' ]  ) ) {
 	// Get input
 	$target = trim($_REQUEST[ 'ip' ]);
 
-	// Set blacklist
-	$substitutions = array(
-		'||' => '',
-		'&'  => '',
-		';'  => '',
-		'| ' => '',
-		'-'  => '',
-		'$'  => '',
-		'('  => '',
-		')'  => '',
-		'`'  => '',
-	);
+	// Validate input: only accept valid IPv4/IPv6 addresses (CWE-78 fix)
+	// Replaces bypassable blacklist (e.g. |cmd without trailing space, newlines)
+	if( !filter_var( $target, FILTER_VALIDATE_IP ) ) {
+		$html .= '<pre>ERROR: You have entered an invalid IP address.</pre>';
+		return;
+	}
 
-	// Remove any of the characters in the array (blacklist).
-	$target = str_replace( array_keys( $substitutions ), $substitutions, $target );
+	// Defence-in-depth: escape the shell argument
+	$target = escapeshellarg( $target );
 
 	// Determine OS and execute the ping command.
 	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {

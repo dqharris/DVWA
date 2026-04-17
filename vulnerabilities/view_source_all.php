@@ -8,8 +8,21 @@ dvwaPageStartup(array('authenticated'));
 $page = dvwaPageNewGrab();
 $page['title'] = 'Source' . $page['title_separator'] . $page['title'];
 
+$allowed_ids = array(
+	'api', 'authbypass', 'bac', 'brute', 'captcha', 'cryptography',
+	'csp', 'csrf', 'exec', 'fi', 'javascript', 'open_redirect',
+	'sqli', 'sqli_blind', 'upload', 'weak_id', 'xss_d', 'xss_r', 'xss_s'
+);
+
 if (array_key_exists("id", $_GET)) {
 	$id = $_GET['id'];
+
+	// Validate against allowlist to prevent path traversal (CWE-23)
+	if ( !in_array( $id, $allowed_ids, true ) ) {
+		$page['body'] = "<p>Not found</p>";
+		dvwaSourceHtmlEcho( $page );
+		exit;
+	}
 
 	$lowsrc = @file_get_contents("./{$id}/source/low.php");
 	$lowsrc = str_replace(array('$html .='), array('echo'), $lowsrc);

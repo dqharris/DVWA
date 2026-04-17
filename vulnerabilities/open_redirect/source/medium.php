@@ -1,14 +1,20 @@
 <?php
 
 if (array_key_exists ("redirect", $_GET) && $_GET['redirect'] != "") {
-	if (preg_match ("/http:\/\/|https:\/\//i", $_GET['redirect'])) {
-		http_response_code (500);
+	$target = $_GET['redirect'];
+	$parsed = parse_url($target);
+	// Block absolute URLs, protocol-relative URLs, and URLs with host component (CWE-601)
+	if ( $parsed === false
+		|| isset($parsed['scheme'])
+		|| isset($parsed['host'])
+		|| strpos(ltrim($target), '//') === 0 ) {
+		http_response_code (400);
 		?>
-		<p>Absolute URLs not allowed.</p>
+		<p>External or protocol-relative URLs are not allowed.</p>
 		<?php
 		exit;
 	} else {
-		header ("location: " . $_GET['redirect']);
+		header ("location: " . $target);
 		exit;
 	}
 }

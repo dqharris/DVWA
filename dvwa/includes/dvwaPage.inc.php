@@ -601,6 +601,14 @@ function dvwaDatabaseConnect() {
 
 
 function dvwaRedirect( $pLocation ) {
+	// Validate: only allow relative paths to prevent open redirect (CWE-601)
+	$parsed = parse_url( $pLocation );
+	if ( $parsed === false
+		|| isset( $parsed['scheme'] )
+		|| isset( $parsed['host'] )
+		|| strpos( ltrim( $pLocation ), '//' ) === 0 ) {
+		$pLocation = DVWA_WEB_PAGE_TO_ROOT;
+	}
 	session_commit();
 	header( "Location: {$pLocation}" );
 	exit;
