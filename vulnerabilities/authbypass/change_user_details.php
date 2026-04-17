@@ -44,8 +44,15 @@ try {
 	exit;
 }
 
-$query = "UPDATE users SET first_name = '" . $data->first_name . "', last_name = '" .  $data->surname . "' where user_id = " . $data->id . "";
-$result = mysqli_query($GLOBALS["___mysqli_ston"],  $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '</pre>' );
+// Use prepared statement to prevent SQL injection from JSON input
+$stmt = mysqli_prepare($GLOBALS["___mysqli_ston"],
+	"UPDATE users SET first_name = ?, last_name = ? WHERE user_id = ?");
+$user_id = intval($data->id);
+mysqli_stmt_bind_param($stmt, 'ssi', $data->first_name, $data->surname, $user_id);
+if (!mysqli_stmt_execute($stmt)) {
+	die('<pre>' . mysqli_error($GLOBALS["___mysqli_ston"]) . '</pre>');
+}
+mysqli_stmt_close($stmt);
 
 print json_encode (array ("result" => "ok"));
 exit;
