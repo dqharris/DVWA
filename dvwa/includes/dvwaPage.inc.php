@@ -216,14 +216,12 @@ function dvwaSecurityLevelGet() {
 }
 
 function dvwaSecurityLevelSet( $pSecurityLevel ) {
-	if( $pSecurityLevel == 'impossible' ) {
-		$httponly = true;
-	}
-	else {
-		$httponly = false;
-	}
+	// Always set HttpOnly=true (CWE-1004 fix) - no JS needs this cookie
+	$httponly = true;
+	// Set Secure flag when serving over HTTPS (CWE-614 fix)
+	$secure = ( isset( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] === 'on' );
 
-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
+	setcookie( 'security', $pSecurityLevel, 0, "/", "", $secure, $httponly );
 	$_COOKIE['security'] = $pSecurityLevel;
 }
 
@@ -393,7 +391,7 @@ function dvwaHtmlEcho( $pPage ) {
 	<head>
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars( $pPage[ 'title' ], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/main.css\" />
 
@@ -466,7 +464,7 @@ function dvwaHelpHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars( $pPage[ 'title' ], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/help.css\" />
 
@@ -502,7 +500,7 @@ function dvwaSourceHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars( $pPage[ 'title' ], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/source.css\" />
 
@@ -601,6 +599,12 @@ function dvwaDatabaseConnect() {
 
 
 function dvwaRedirect( $pLocation ) {
+	// Block absolute URLs (with scheme or protocol-relative prefix) to prevent
+	// open redirect (CWE-601). Only relative paths are permitted.
+	if ( preg_match( '#^([a-zA-Z][a-zA-Z0-9+\-.]*:|//)#', ltrim( $pLocation ) ) ) {
+		$pLocation = DVWA_WEB_PAGE_TO_ROOT . 'index.php';
+	}
+
 	session_commit();
 	header( "Location: {$pLocation}" );
 	exit;
@@ -648,7 +652,7 @@ function generateSessionToken() {  # Generate a brand new (CSRF) token
 	if( isset( $_SESSION[ 'session_token' ] ) ) {
 		destroySessionToken();
 	}
-	$_SESSION[ 'session_token' ] = md5( uniqid() );
+	$_SESSION[ 'session_token' ] = bin2hex( random_bytes( 32 ) );
 }
 
 function destroySessionToken() {  # Destroy any session with the name 'session_token'

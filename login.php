@@ -37,7 +37,13 @@ if( isset( $_POST[ 'Login' ] ) ) {
 	}
 
 	$query  = "SELECT * FROM `users` WHERE user='$user' AND password='$pass';";
-	$result = @mysqli_query($GLOBALS["___mysqli_ston"],  $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '.<br />Try <a href="setup.php">installing again</a>.</pre>' );
+	$result = @mysqli_query($GLOBALS["___mysqli_ston"],  $query );
+	if( !$result ) {
+		// Log actual error server-side, don't expose to user (CWE-200 fix)
+		error_log( 'DVWA login query failed: ' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : mysqli_connect_error()) );
+		dvwaMessagePush( 'A database error occurred. Please try again later.' );
+		dvwaRedirect( 'login.php' );
+	}
 	if( $result && mysqli_num_rows( $result ) == 1 ) {    // Login Successful...
 		dvwaMessagePush( "You have logged in as '{$user}'" );
 		dvwaLogin( $user );
