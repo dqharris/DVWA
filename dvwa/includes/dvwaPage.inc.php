@@ -223,7 +223,15 @@ function dvwaSecurityLevelSet( $pSecurityLevel ) {
 		$httponly = false;
 	}
 
-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
+	// Set cookie with Secure, HttpOnly, and SameSite flags (CWE-614, CWE-1004 fix)
+	setcookie( 'security', $pSecurityLevel, [
+		'expires'  => 0,
+		'path'     => '/',
+		'domain'   => '',
+		'secure'   => true,
+		'httponly'  => true,
+		'samesite' => 'Strict',
+	] );
 	$_COOKIE['security'] = $pSecurityLevel;
 }
 
@@ -601,6 +609,15 @@ function dvwaDatabaseConnect() {
 
 
 function dvwaRedirect( $pLocation ) {
+	// Prevent open redirect: only allow relative paths or same-host URLs (CWE-601 fix)
+	$parsed = parse_url( $pLocation );
+	if ( isset( $parsed['host'] ) ) {
+		$allowedHost = isset( $_SERVER['HTTP_HOST'] ) ? $_SERVER['HTTP_HOST'] : '';
+		if ( strcasecmp( $parsed['host'], $allowedHost ) !== 0 ) {
+			http_response_code( 400 );
+			die( 'Invalid redirect destination.' );
+		}
+	}
 	session_commit();
 	header( "Location: {$pLocation}" );
 	exit;

@@ -15,14 +15,30 @@ if (array_key_exists ("id", $_GET) &&
 	$security = $_GET[ 'security' ];
 	$locale = $_GET[ 'locale' ];
 
-	ob_start();
-	if ($locale == 'en') {
-		eval( '?>' . file_get_contents( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.php" ) . '<?php ' );
+	// Whitelist validation to prevent Code Injection (CWE-94) and Path Traversal (CWE-23)
+	$allowed_ids = array( 'fi', 'brute', 'csrf', 'exec', 'sqli', 'sqli_blind', 'upload',
+		'xss_r', 'xss_s', 'weak_id', 'javascript', 'authbypass', 'open_redirect', 'bac',
+		'captcha', 'xss_d', 'cryptography' );
+	$allowed_locales = array( 'en', 'zh' );
+
+	if ( !in_array( $id, $allowed_ids, true ) || !in_array( $locale, $allowed_locales, true ) ) {
+		$help = "<p>Not Found</p>";
 	} else {
-		eval( '?>' . file_get_contents( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.{$locale}.php" ) . '<?php ' );
+		ob_start();
+		if ($locale == 'en') {
+			$helpFile = DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.php";
+		} else {
+			$helpFile = DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.{$locale}.php";
+		}
+		// Use include instead of eval(file_get_contents()) to avoid code injection
+		if ( file_exists( $helpFile ) ) {
+			include( $helpFile );
+		} else {
+			echo "<p>Not Found</p>";
+		}
+		$help = ob_get_contents();
+		ob_end_clean();
 	}
-	$help = ob_get_contents();
-	ob_end_clean();
 } else {
 	$help = "<p>Not Found</p>";
 }

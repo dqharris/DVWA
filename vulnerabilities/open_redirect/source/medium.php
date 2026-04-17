@@ -1,16 +1,22 @@
 <?php
 
+// Allowlist of permitted redirect targets (CWE-601 fix)
+$allowed_redirects = array(
+	'info.php',
+	'index.php',
+);
+
 if (array_key_exists ("redirect", $_GET) && $_GET['redirect'] != "") {
-	if (preg_match ("/http:\/\/|https:\/\//i", $_GET['redirect'])) {
-		http_response_code (500);
+	$redirect = $_GET['redirect'];
+	if ( !in_array( $redirect, $allowed_redirects, true ) ) {
+		http_response_code (400);
 		?>
-		<p>Absolute URLs not allowed.</p>
+		<p>Invalid redirect target.</p>
 		<?php
 		exit;
-	} else {
-		header ("location: " . $_GET['redirect']);
-		exit;
 	}
+	header ("location: " . $redirect);
+	exit;
 }
 
 http_response_code (500);
