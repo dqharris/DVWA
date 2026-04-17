@@ -41,5 +41,5 @@ function confirmClearGuestbook() {
 function toggleTheme() {
     document.body.classList.toggle('dark');
     const theme = document.body.classList.contains('dark') ? 'dark' : 'light';
-    document.cookie = "theme=" + theme + "; path=/";
+    document.cookie = "theme=" + theme + "; path=/; Secure; SameSite=Strict";
 }

@@ -1,17 +1,9 @@
 <?php
 
 if( isset( $_POST[ 'Submit' ]  ) ) {
-	// Get input
-	$target = $_REQUEST[ 'ip' ];
-
-	// Set blacklist
-	$substitutions = array(
-		'&&' => '',
-		';'  => '',
-	);
-
-	// Remove any of the characters in the array (blacklist).
-	$target = str_replace( array_keys( $substitutions ), $substitutions, $target );
+	// Get input — use escapeshellarg() to prevent command injection (CWE-78)
+	// Replaces incomplete blacklist approach which could be bypassed via | pipe
+	$target = escapeshellarg( $_REQUEST[ 'ip' ] );
 
 	// Determine OS and execute the ping command.
 	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {

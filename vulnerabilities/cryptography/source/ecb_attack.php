@@ -1,20 +1,25 @@
 <?php
 function encrypt ($plaintext, $key) {
-	$e = openssl_encrypt($plaintext, 'aes-128-ecb', $key, OPENSSL_PKCS1_PADDING);
+	$ivLen = openssl_cipher_iv_length('aes-128-cbc');
+	$iv = random_bytes($ivLen);
+	$e = openssl_encrypt($plaintext, 'aes-128-cbc', $key, 0, $iv);
 	if ($e === false) {
 		throw new Exception ("Encryption failed");
 	}
-	return $e;
+	return base64_encode($iv) . ':::' . $e;
 }
 function decrypt ($ciphertext, $key) {
-	$e = openssl_decrypt($ciphertext, 'aes-128-ecb', $key, OPENSSL_PKCS1_PADDING);
+	$parts = explode(':::', $ciphertext);
+	if (count($parts) !== 2) { throw new Exception("Invalid ciphertext format"); }
+	$iv = base64_decode($parts[0]);
+	$e = openssl_decrypt($parts[1], 'aes-128-cbc', $key, 0, $iv);
 	if ($e === false) {
 		throw new Exception ("Decryption failed");
 	}
 	return $e;
 }
 
-$key = "ik ben een aardbei";
+$key = getenv('AES_DEMO_KEY') ?: "ik ben een aardbei";
 
 $sooty_plaintext  = '{"user":"sooty",';
 $sooty_plaintext .= '"ex":1723620672,';

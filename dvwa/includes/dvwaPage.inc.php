@@ -216,14 +216,15 @@ function dvwaSecurityLevelGet() {
 }
 
 function dvwaSecurityLevelSet( $pSecurityLevel ) {
-	if( $pSecurityLevel == 'impossible' ) {
-		$httponly = true;
-	}
-	else {
-		$httponly = false;
-	}
-
-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
+	// Set cookie with Secure, HttpOnly, and SameSite flags (CWE-614, CWE-1004)
+	setcookie( 'security', $pSecurityLevel, [
+		'expires'  => 0,
+		'path'     => '/',
+		'domain'   => '',
+		'secure'   => true,
+		'httponly'  => true,
+		'samesite' => 'Strict',
+	]);
 	$_COOKIE['security'] = $pSecurityLevel;
 }
 
@@ -601,6 +602,10 @@ function dvwaDatabaseConnect() {
 
 
 function dvwaRedirect( $pLocation ) {
+	// Block absolute and protocol-relative URLs to prevent open redirect (CWE-601)
+	if ( preg_match( '/^(https?:)?\/\//i', $pLocation ) ) {
+		$pLocation = 'index.php';
+	}
 	session_commit();
 	header( "Location: {$pLocation}" );
 	exit;

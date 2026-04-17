@@ -1,8 +1,8 @@
 <?php
 
 if( isset( $_POST[ 'Submit' ]  ) ) {
-	// Get input
-	$target = $_REQUEST[ 'ip' ];
+	// Get input — use escapeshellarg() to prevent command injection (CWE-78)
+	$target = escapeshellarg( $_REQUEST[ 'ip' ] );
 
 	// Determine OS and execute the ping command.
 	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
