@@ -7,10 +7,12 @@ if( isset( $_GET[ 'Submit' ] ) ) {
 
 	switch ($_DVWA['SQLI_DB']) {
 		case MYSQL:
-			// Check database
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = '$id';";
+			// Check database (parameterized query to prevent CWE-89 SQL Injection)
+			$stmt = mysqli_prepare($GLOBALS["___mysqli_ston"], "SELECT first_name, last_name FROM users WHERE user_id = ?");
+			mysqli_stmt_bind_param($stmt, 's', $id);
+			mysqli_stmt_execute($stmt);
 			try {
-				$result = mysqli_query($GLOBALS["___mysqli_ston"],  $query ); // Removed 'or die' to suppress mysql errors
+				$result = mysqli_stmt_get_result($stmt);
 			} catch (Exception $e) {
 				print "There was an error.";
 				exit;
@@ -29,9 +31,10 @@ if( isset( $_GET[ 'Submit' ] ) ) {
 		case SQLITE:
 			global $sqlite_db_connection;
 
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = '$id';";
+			$stmt = $sqlite_db_connection->prepare("SELECT first_name, last_name FROM users WHERE user_id = ?");
+			$stmt->bindValue(1, $id, SQLITE3_TEXT);
 			try {
-				$results = $sqlite_db_connection->query($query);
+				$results = $stmt->execute();
 				$row = $results->fetchArray();
 				$exists = $row !== false;
 			} catch(Exception $e) {

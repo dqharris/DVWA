@@ -8,9 +8,23 @@ dvwaPageStartup( array( 'authenticated' ) );
 $page = dvwaPageNewGrab();
 $page[ 'title' ] .= 'Source' . $page[ 'title_separator' ].$page[ 'title' ];
 
+$allowed_ids = array(
+	'api', 'authbypass', 'bac', 'brute', 'captcha', 'cryptography',
+	'csp', 'csrf', 'exec', 'fi', 'javascript', 'open_redirect',
+	'sqli', 'sqli_blind', 'upload', 'weak_id', 'xss_d', 'xss_r', 'xss_s'
+);
+$allowed_security = array( 'low', 'medium', 'high', 'impossible' );
+
 if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 	$id       = $_GET[ 'id' ];
 	$security = $_GET[ 'security' ];
+
+	// Validate against allowlists to prevent path traversal (CWE-23)
+	if ( !in_array( $id, $allowed_ids, true ) || !in_array( $security, $allowed_security, true ) ) {
+		$page['body'] = "<p>Not found</p>";
+		dvwaSourceHtmlEcho( $page );
+		exit;
+	}
 
 
 	switch ($id) {

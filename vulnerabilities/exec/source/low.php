@@ -4,6 +4,15 @@ if( isset( $_POST[ 'Submit' ]  ) ) {
 	// Get input
 	$target = $_REQUEST[ 'ip' ];
 
+	// Validate input: only accept valid IPv4/IPv6 addresses (CWE-78 fix)
+	if( !filter_var( $target, FILTER_VALIDATE_IP ) ) {
+		$html .= '<pre>ERROR: You have entered an invalid IP address.</pre>';
+		return;
+	}
+
+	// Defence-in-depth: escape the shell argument
+	$target = escapeshellarg( $target );
+
 	// Determine OS and execute the ping command.
 	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
 		// Windows
