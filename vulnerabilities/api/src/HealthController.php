@@ -85,7 +85,22 @@ class HealthController
 		if (array_key_exists ("target", $input)) {
 			$target = $input['target'];
 
-			exec ("ping -c 4 " . $target, $output, $ret_var);
+			// Input validation: allow only valid hostnames or IP addresses (CWE-78 fix)
+			$isValidHostname = preg_match(
+				'/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?$/',
+				$target
+			);
+			$isValidIP = filter_var($target, FILTER_VALIDATE_IP);
+
+			if (!$isValidHostname && !$isValidIP) {
+				$response['status_code_header'] = 'HTTP/1.1 400 Bad Request';
+				$response['body'] = json_encode (array ("status" => "Invalid target specified"));
+				return $response;
+			}
+
+			// Defense-in-depth: escapeshellarg prevents shell metacharacter injection
+			$safeTarget = escapeshellarg($target);
+			exec ("ping -c 4 " . $safeTarget, $output, $ret_var);
 
 			if ($ret_var == 0) {
 				$response['status_code_header'] = 'HTTP/1.1 200 OK';
