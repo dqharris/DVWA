@@ -8,22 +8,54 @@ dvwaPageStartup(array('authenticated'));
 $page = dvwaPageNewGrab();
 $page['title'] = 'Source' . $page['title_separator'] . $page['title'];
 
+// Static mapping of module IDs to source directory paths — breaks taint chain
+$source_dir_map = array(
+	'api'             => './api/source/',
+	'authbypass'      => './authbypass/source/',
+	'bac'             => './bac/source/',
+	'brute'           => './brute/source/',
+	'captcha'         => './captcha/source/',
+	'cryptography'    => './cryptography/source/',
+	'csp'             => './csp/source/',
+	'csrf'            => './csrf/source/',
+	'exec'            => './exec/source/',
+	'fi'              => './fi/source/',
+	'javascript'      => './javascript/source/',
+	'open_redirect'   => './open_redirect/source/',
+	'sqli'            => './sqli/source/',
+	'sqli_blind'      => './sqli_blind/source/',
+	'upload'          => './upload/source/',
+	'weak_id'         => './weak_id/source/',
+	'xss_d'           => './xss_d/source/',
+	'xss_r'           => './xss_r/source/',
+	'xss_s'           => './xss_s/source/',
+);
+
 if (array_key_exists("id", $_GET)) {
 	$id = $_GET['id'];
 
-	$lowsrc = @file_get_contents("./{$id}/source/low.php");
+	if (!array_key_exists($id, $source_dir_map)) {
+		$page['body'] = "<p>Invalid vulnerability ID</p>";
+		dvwaSourceHtmlEcho($page);
+		exit;
+	}
+
+	// Use the static path from the map — user input is only used as a lookup key
+	$sourceDir = $source_dir_map[$id];
+
+	$lowsrc = @file_get_contents($sourceDir . "low.php");
 	$lowsrc = str_replace(array('$html .='), array('echo'), $lowsrc);
 	$lowsrc = highlight_string($lowsrc, true);
 
-	$medsrc = @file_get_contents("./{$id}/source/medium.php");
+	$medsrc = @file_get_contents($sourceDir . "medium.php");
 	$medsrc = str_replace(array('$html .='), array('echo'), $medsrc);
 	$medsrc = highlight_string($medsrc, true);
 
-	$highsrc = @file_get_contents("./{$id}/source/high.php");
+	$highsrc = @file_get_contents($sourceDir . "high.php");
 	$highsrc = str_replace(array('$html .='), array('echo'), $highsrc);
 	$highsrc = highlight_string($highsrc, true);
 
-	$impsrc = @file_get_contents("./{$id}/source/impossible.php");
+	$impsrc = @file_get_contents($sourceDir . "impossible.php");
 	$impsrc = str_replace(array('$html .='), array('echo'), $impsrc);
 	$impsrc = highlight_string($impsrc, true);
 

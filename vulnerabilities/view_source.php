@@ -8,10 +8,17 @@ dvwaPageStartup( array( 'authenticated' ) );
 $page = dvwaPageNewGrab();
 $page[ 'title' ] .= 'Source' . $page[ 'title_separator' ].$page[ 'title' ];
 
+// Whitelist of valid security levels
+$valid_securities = array('low', 'medium', 'high', 'impossible');
+
 if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 	$id       = $_GET[ 'id' ];
 	$security = $_GET[ 'security' ];
 
+	// Validate security level against whitelist
+	if (!in_array($security, $valid_securities, true)) {
+		$page['body'] = "<p>Invalid security level</p>";
+	} else {
 
 	switch ($id) {
 		case "fi" :
@@ -60,14 +67,29 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 			$vuln = "Unknown Vulnerability";
 	}
 
-	$source = @file_get_contents( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/source/{$security}.php" );
+	// Reject unknown vulnerability IDs to prevent path traversal
+	if ($vuln === "Unknown Vulnerability") {
+		$page['body'] = "<p>Invalid vulnerability ID</p>";
+	} else {
+
+	// Verify resolved file path stays within the vulnerabilities directory
+	$sourcePath = realpath( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/source/{$security}.php" );
+	$allowedBase = realpath( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities" );
+	if ($sourcePath === false || $allowedBase === false || strpos($sourcePath, $allowedBase) !== 0) {
+		$page['body'] = "<p>Source file not found</p>";
+	} else {
+
+	$source = @file_get_contents( $sourcePath );
 	$source = str_replace( array( '$html .=' ), array( 'echo' ), $source );
 
 	$js_html = "";
-	if (file_exists (DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/source/{$security}.js")) {
-		$js_source = @file_get_contents( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/source/{$security}.js" );
+	$jsPath = realpath( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/source/{$security}.js" );
+	if ($jsPath !== false && strpos($jsPath, $allowedBase) === 0) {
+		$js_source = @file_get_contents( $jsPath );
+		$safeId = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
+		$safeSecurity = htmlspecialchars($security, ENT_QUOTES, 'UTF-8');
 		$js_html = "
-		<h2>vulnerabilities/{$id}/source/{$security}.js</h2>
+		<h2>vulnerabilities/{$safeId}/source/{$safeSecurity}.js</h2>
 		<div id=\"code\">
 			<table width='100%' bgcolor='white' style=\"border:2px #C0C0C0 solid\">
 				<tr>
@@ -78,11 +100,15 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 		";
 	}
 
+	$safeId = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
+	$safeSecurity = htmlspecialchars($security, ENT_QUOTES, 'UTF-8');
+	$safeVuln = htmlspecialchars($vuln, ENT_QUOTES, 'UTF-8');
+
 	$page[ 'body' ] .= "
 	<div class=\"body_padded\">
-		<h1>{$vuln} Source</h1>
+		<h1>{$safeVuln} Source</h1>
 
-		<h2>vulnerabilities/{$id}/source/{$security}.php</h2>
+		<h2>vulnerabilities/{$safeId}/source/{$safeSecurity}.php</h2>
 		<div id=\"code\">
 			<table width='100%' bgcolor='white' style=\"border:2px #C0C0C0 solid\">
 				<tr>
@@ -94,9 +120,13 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 		<br /> <br />
 
 		<form>
-			<input type=\"button\" value=\"Compare All Levels\" onclick=\"window.location.href='view_source_all.php?id=$id'\">
+			<input type=\"button\" value=\"Compare All Levels\" onclick=\"window.location.href='view_source_all.php?id={$safeId}'\">
 		</form>
 	</div>\n";
+
+	} // end sourcePath validation
+	} // end vuln validation
+	} // end security validation
 } else {
 	$page['body'] = "<p>Not found</p>";
 }

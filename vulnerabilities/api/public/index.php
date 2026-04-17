@@ -8,7 +8,15 @@ use Src\OrderController;
 use Src\LoginController;
 use Src\Helpers;
 
-header("Access-Control-Allow-Origin: *");
+// CORS: restrict to same-origin or configured allowed origins instead of wildcard
+$allowedOrigins = array('https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+$requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if (in_array($requestOrigin, $allowedOrigins, true)) {
+	header("Access-Control-Allow-Origin: " . $requestOrigin);
+	header("Vary: Origin");
+} else {
+	header("Access-Control-Allow-Origin: " . $allowedOrigins[0]);
+}
 header("Content-Type: application/json; charset=UTF-8");
 header("Access-Control-Allow-Methods: OPTIONS,GET,POST,PUT,DELETE");
 header("Access-Control-Max-Age: 3600");

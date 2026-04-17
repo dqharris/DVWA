@@ -602,6 +602,14 @@ function dvwaDatabaseConnect() {
 
 function dvwaRedirect( $pLocation ) {
 	session_commit();
+	// Prevent open redirect (CWE-601): reject any URL with a scheme or host component
+	// Also block protocol-relative URLs (//evil.com)
+	if (preg_match('/^[a-zA-Z][a-zA-Z0-9+.\-]*:/', $pLocation) ||
+		substr($pLocation, 0, 2) === '//') {
+		// External URL detected — redirect to safe default
+		header( "Location: " . DVWA_WEB_PAGE_TO_ROOT . "index.php" );
+		exit;
+	}
 	header( "Location: {$pLocation}" );
 	exit;
 }
