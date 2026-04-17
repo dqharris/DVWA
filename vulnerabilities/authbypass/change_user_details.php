@@ -44,8 +44,37 @@ try {
 	exit;
 }
 
-$query = "UPDATE users SET first_name = '" . $data->first_name . "', last_name = '" .  $data->surname . "' where user_id = " . $data->id . "";
-$result = mysqli_query($GLOBALS["___mysqli_ston"],  $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '</pre>' );
+// Validate input types before database operation
+if (!isset($data->id) || !is_numeric($data->id) ||
+    !isset($data->first_name) || !isset($data->surname)) {
+    echo json_encode(array("result" => "fail", "error" => "Invalid input data"));
+    exit;
+}
+
+// Use prepared statement to prevent SQL injection (CWE-89)
+$stmt = mysqli_prepare($GLOBALS["___mysqli_ston"],
+    "UPDATE users SET first_name = ?, last_name = ? WHERE user_id = ?"
+);
+
+if (!$stmt) {
+    // Do not expose database error details to the user (CWE-200)
+    echo json_encode(array("result" => "fail", "error" => "Database error"));
+    exit;
+}
+
+$first_name = (string)$data->first_name;
+$surname    = (string)$data->surname;
+$user_id    = (int)$data->id;
+
+mysqli_stmt_bind_param($stmt, "ssi", $first_name, $surname, $user_id);
+
+if (!mysqli_stmt_execute($stmt)) {
+    mysqli_stmt_close($stmt);
+    echo json_encode(array("result" => "fail", "error" => "Database error"));
+    exit;
+}
+
+mysqli_stmt_close($stmt);
 
 print json_encode (array ("result" => "ok"));
 exit;

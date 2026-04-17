@@ -8,10 +8,22 @@ dvwaPageStartup( array( 'authenticated' ) );
 $page = dvwaPageNewGrab();
 $page[ 'title' ] .= 'Source' . $page[ 'title_separator' ].$page[ 'title' ];
 
+// Allowlist validation to prevent path traversal (CWE-23) and XSS (CWE-79)
+$allowed_ids = array('fi', 'brute', 'csrf', 'exec', 'sqli', 'sqli_blind', 'upload', 'xss_r', 'xss_s', 'weak_id', 'javascript', 'authbypass', 'open_redirect', 'bac', 'captcha', 'cryptography', 'csp', 'api');
+$allowed_security = array('low', 'medium', 'high', 'impossible');
+
 if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 	$id       = $_GET[ 'id' ];
 	$security = $_GET[ 'security' ];
 
+	if (!in_array($id, $allowed_ids, true) || !in_array($security, $allowed_security, true)) {
+		$page['body'] = "<p>Invalid parameters</p>";
+		dvwaSourceHtmlEcho( $page );
+		exit;
+	}
+
+	$id_html = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
+	$security_html = htmlspecialchars($security, ENT_QUOTES, 'UTF-8');
 
 	switch ($id) {
 		case "fi" :
@@ -67,7 +79,7 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 	if (file_exists (DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/source/{$security}.js")) {
 		$js_source = @file_get_contents( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/source/{$security}.js" );
 		$js_html = "
-		<h2>vulnerabilities/{$id}/source/{$security}.js</h2>
+		<h2>vulnerabilities/{$id_html}/source/{$security_html}.js</h2>
 		<div id=\"code\">
 			<table width='100%' bgcolor='white' style=\"border:2px #C0C0C0 solid\">
 				<tr>
@@ -82,7 +94,7 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 	<div class=\"body_padded\">
 		<h1>{$vuln} Source</h1>
 
-		<h2>vulnerabilities/{$id}/source/{$security}.php</h2>
+		<h2>vulnerabilities/{$id_html}/source/{$security_html}.php</h2>
 		<div id=\"code\">
 			<table width='100%' bgcolor='white' style=\"border:2px #C0C0C0 solid\">
 				<tr>
@@ -94,7 +106,7 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 		<br /> <br />
 
 		<form>
-			<input type=\"button\" value=\"Compare All Levels\" onclick=\"window.location.href='view_source_all.php?id=$id'\">
+			<input type=\"button\" value=\"Compare All Levels\" onclick=\"window.location.href='view_source_all.php?id={$id_html}'\">
 		</form>
 	</div>\n";
 } else {

@@ -8,7 +8,15 @@ use Src\OrderController;
 use Src\LoginController;
 use Src\Helpers;
 
-header("Access-Control-Allow-Origin: *");
+// Dynamic CORS origin validation instead of wildcard (CWE-942 fix)
+$allowed_origins = array(
+    'https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'),
+);
+if ( isset($_SERVER['HTTP_ORIGIN']) &&
+     in_array($_SERVER['HTTP_ORIGIN'], $allowed_origins, true) ) {
+    header("Access-Control-Allow-Origin: " . $_SERVER['HTTP_ORIGIN']);
+    header("Vary: Origin");
+}
 header("Content-Type: application/json; charset=UTF-8");
 header("Access-Control-Allow-Methods: OPTIONS,GET,POST,PUT,DELETE");
 header("Access-Control-Max-Age: 3600");
