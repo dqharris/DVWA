@@ -12,6 +12,22 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 	$id       = $_GET[ 'id' ];
 	$security = $_GET[ 'security' ];
 
+	// Allowlist validation for path traversal prevention
+	$allowed_ids = [
+		'fi', 'brute', 'csrf', 'exec', 'sqli', 'sqli_blind',
+		'upload', 'xss_r', 'xss_s', 'weak_id', 'javascript',
+		'authbypass', 'open_redirect', 'bac'
+	];
+	$allowed_security = ['low', 'medium', 'high', 'impossible'];
+
+	if (!in_array($id, $allowed_ids, true) || !in_array($security, $allowed_security, true)) {
+		$page['body'] = "<p>Not found</p>";
+		dvwaSourceHtmlEcho($page);
+		exit;
+	}
+
+	// HTML-encode for safe embedding in HTML output (XSS prevention)
+	$id_html = htmlspecialchars($id, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 	switch ($id) {
 		case "fi" :
@@ -94,7 +110,7 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 		<br /> <br />
 
 		<form>
-			<input type=\"button\" value=\"Compare All Levels\" onclick=\"window.location.href='view_source_all.php?id=$id'\">
+			<input type=\"button\" value=\"Compare All Levels\" onclick=\"window.location.href='view_source_all.php?id=$id_html'\">
 		</form>
 	</div>\n";
 } else {

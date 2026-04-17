@@ -223,7 +223,16 @@ function dvwaSecurityLevelSet( $pSecurityLevel ) {
 		$httponly = false;
 	}
 
-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
+	$secure = ( isset( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] === 'on' )
+	          || ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https' );
+	setcookie( 'security', $pSecurityLevel, [
+		'expires'  => 0,
+		'path'     => '/',
+		'domain'   => '',
+		'secure'   => $secure,
+		'httponly'  => true,
+		'samesite' => 'Strict',
+	] );
 	$_COOKIE['security'] = $pSecurityLevel;
 }
 
@@ -393,7 +402,7 @@ function dvwaHtmlEcho( $pPage ) {
 	<head>
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars( $pPage[ 'title' ], ENT_QUOTES, 'UTF-8' ) . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/main.css\" />
 
@@ -466,7 +475,7 @@ function dvwaHelpHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars( $pPage[ 'title' ], ENT_QUOTES, 'UTF-8' ) . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/help.css\" />
 
@@ -502,7 +511,7 @@ function dvwaSourceHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars( $pPage[ 'title' ], ENT_QUOTES, 'UTF-8' ) . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/source.css\" />
 
@@ -601,6 +610,12 @@ function dvwaDatabaseConnect() {
 
 
 function dvwaRedirect( $pLocation ) {
+	// Prevent open redirect by rejecting absolute/external URLs
+	$parsed = parse_url( $pLocation );
+	if ( isset( $parsed['scheme'] ) || isset( $parsed['host'] ) ) {
+		http_response_code( 400 );
+		exit( 'Invalid redirect target.' );
+	}
 	session_commit();
 	header( "Location: {$pLocation}" );
 	exit;
