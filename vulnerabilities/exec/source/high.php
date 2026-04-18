@@ -4,34 +4,23 @@ if( isset( $_POST[ 'Submit' ]  ) ) {
 	// Get input
 	$target = trim($_REQUEST[ 'ip' ]);
 
-	// Set blacklist
-	$substitutions = array(
-		'||' => '',
-		'&'  => '',
-		';'  => '',
-		'| ' => '',
-		'-'  => '',
-		'$'  => '',
-		'('  => '',
-		')'  => '',
-		'`'  => '',
-	);
+	// Validate input as a valid IP address or hostname to prevent command injection
+	if( filter_var( $target, FILTER_VALIDATE_IP ) || preg_match( '/^[a-zA-Z0-9.\-]+$/', $target ) ) {
+		// Determine OS and execute the ping command.
+		if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
+			// Windows
+			$cmd = shell_exec( 'ping  ' . escapeshellarg( $target ) );
+		}
+		else {
+			// *nix
+			$cmd = shell_exec( 'ping  -c 4 ' . escapeshellarg( $target ) );
+		}
 
-	// Remove any of the characters in the array (blacklist).
-	$target = str_replace( array_keys( $substitutions ), $substitutions, $target );
-
-	// Determine OS and execute the ping command.
-	if( stristr( php_uname( 's' ), 'Windows NT' ) ) {
-		// Windows
-		$cmd = shell_exec( 'ping  ' . $target );
+		// Feedback for the end user
+		$html .= "<pre>{$cmd}</pre>";
+	} else {
+		$html .= "<pre>ERROR: Invalid IP address or hostname.</pre>";
 	}
-	else {
-		// *nix
-		$cmd = shell_exec( 'ping  -c 4 ' . $target );
-	}
-
-	// Feedback for the end user
-	$html .= "<pre>{$cmd}</pre>";
 }
 
 ?>

@@ -223,7 +223,7 @@ function dvwaSecurityLevelSet( $pSecurityLevel ) {
 		$httponly = false;
 	}
 
-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
+	setcookie( 'security', $pSecurityLevel, 0, "/", "", true, true );
 	$_COOKIE['security'] = $pSecurityLevel;
 }
 
@@ -602,6 +602,14 @@ function dvwaDatabaseConnect() {
 
 function dvwaRedirect( $pLocation ) {
 	session_commit();
+	// Validate redirect target to prevent open redirect attacks
+	// Only allow relative URLs or URLs to the same host
+	$parsed = parse_url( $pLocation );
+	if ( isset( $parsed['host'] ) && $parsed['host'] !== $_SERVER['HTTP_HOST'] ) {
+		// External redirect attempt blocked - redirect to index instead
+		header( "Location: index.php" );
+		exit;
+	}
 	header( "Location: {$pLocation}" );
 	exit;
 }
@@ -648,7 +656,7 @@ function generateSessionToken() {  # Generate a brand new (CSRF) token
 	if( isset( $_SESSION[ 'session_token' ] ) ) {
 		destroySessionToken();
 	}
-	$_SESSION[ 'session_token' ] = md5( uniqid() );
+	$_SESSION[ 'session_token' ] = bin2hex( random_bytes( 32 ) );
 }
 
 function destroySessionToken() {  # Destroy any session with the name 'session_token'

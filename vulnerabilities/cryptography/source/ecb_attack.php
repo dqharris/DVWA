@@ -1,20 +1,34 @@
 <?php
 function encrypt ($plaintext, $key) {
-	$e = openssl_encrypt($plaintext, 'aes-128-ecb', $key, OPENSSL_PKCS1_PADDING);
-	if ($e === false) {
+	$cipher = 'aes-128-gcm';
+	$ivlen = openssl_cipher_iv_length($cipher);
+	$iv = openssl_random_pseudo_bytes($ivlen);
+	$ciphertext = openssl_encrypt($plaintext, $cipher, $key, OPENSSL_RAW_DATA, $iv, $tag);
+	if ($ciphertext === false) {
 		throw new Exception ("Encryption failed");
 	}
-	return $e;
+	return base64_encode($iv . $tag . $ciphertext);
 }
 function decrypt ($ciphertext, $key) {
-	$e = openssl_decrypt($ciphertext, 'aes-128-ecb', $key, OPENSSL_PKCS1_PADDING);
-	if ($e === false) {
+	$cipher = 'aes-128-gcm';
+	$ivlen = openssl_cipher_iv_length($cipher);
+	$taglen = 16;
+	$decoded = base64_decode($ciphertext);
+	$iv = substr($decoded, 0, $ivlen);
+	$tag = substr($decoded, $ivlen, $taglen);
+	$data = substr($decoded, $ivlen + $taglen);
+	$plaintext = openssl_decrypt($data, $cipher, $key, OPENSSL_RAW_DATA, $iv, $tag);
+	if ($plaintext === false) {
 		throw new Exception ("Decryption failed");
 	}
-	return $e;
+	return $plaintext;
 }
 
-$key = "ik ben een aardbei";
+// Load key from environment variable to avoid hardcoded secrets
+$key = getenv('CRYPTO_KEY');
+if ($key === false || $key === '') {
+	throw new RuntimeException('CRYPTO_KEY environment variable is not set.');
+}
 
 $sooty_plaintext  = '{"user":"sooty",';
 $sooty_plaintext .= '"ex":1723620672,';
