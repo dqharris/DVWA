@@ -8,7 +8,14 @@ dvwaPageStartup(array('authenticated'));
 $page = dvwaPageNewGrab();
 $page['title'] = 'Source' . $page['title_separator'] . $page['title'];
 
-if (array_key_exists("id", $_GET)) {
+// Whitelist valid vulnerability IDs to prevent path traversal
+$valid_ids = array(
+	'fi', 'brute', 'csrf', 'exec', 'sqli', 'sqli_blind', 'upload',
+	'xss_r', 'xss_s', 'weak_id', 'javascript', 'authbypass', 'open_redirect',
+	'bac', 'captcha', 'api', 'cryptography'
+);
+
+if (array_key_exists("id", $_GET) && in_array($_GET['id'], $valid_ids, true)) {
 	$id = $_GET['id'];
 
 	$lowsrc = @file_get_contents("./{$id}/source/low.php");

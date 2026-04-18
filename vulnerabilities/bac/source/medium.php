@@ -14,19 +14,28 @@ if (isset($_GET['action']) && isset($_GET['user_id'])) {
     if (!preg_match('/^\d+$/', $_GET['user_id'])) {
         $html .= "<p>Invalid user ID format. Please enter a number.</p>";
     } else {
-        $id = $_GET['user_id'];
+        $id = intval($_GET['user_id']);
         $user_exists = false;
-        
-        // Check if user exists first
-        $check_query = "SELECT user_id FROM users WHERE user_id = '$id'";
-        $check_result = mysqli_query($GLOBALS["___mysqli_ston"], $check_query);
-        $user_exists = ($check_result && mysqli_num_rows($check_result) > 0);
-        
+
+        // Check if user exists first using prepared statement
+        $stmt = mysqli_prepare($GLOBALS["___mysqli_ston"],
+            "SELECT user_id FROM users WHERE user_id = ?");
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "i", $id);
+            mysqli_stmt_execute($stmt);
+            $check_result = mysqli_stmt_get_result($stmt);
+            $user_exists = ($check_result && mysqli_num_rows($check_result) > 0);
+            mysqli_stmt_close($stmt);
+        }
+
         // "Secure" check that's easily bypassed
         if (isset($_GET['token']) && $_GET['token'] == 'user_token') {
             if ($user_exists) {
-                $query = "SELECT first_name, last_name, user_id, avatar FROM users WHERE user_id = '$id';";
-                $result = mysqli_query($GLOBALS["___mysqli_ston"], $query);
+                $stmt = mysqli_prepare($GLOBALS["___mysqli_ston"],
+                    "SELECT first_name, last_name, user_id, avatar FROM users WHERE user_id = ?");
+                mysqli_stmt_bind_param($stmt, "i", $id);
+                mysqli_stmt_execute($stmt);
+                $result = mysqli_stmt_get_result($stmt);
                 
                 if ($result && mysqli_num_rows($result) > 0) {
                     $row = mysqli_fetch_assoc($result);
@@ -65,12 +74,20 @@ if (isset($_GET['action']) && isset($_GET['user_id'])) {
                 mysqli_query($GLOBALS["___mysqli_ston"], $create_table);
             }
             
-            // Log the access attempt - only log numeric target_id
-            $ip = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['REMOTE_ADDR'];
-            $target_id = $user_exists ? $id : 0; // Use 0 for non-existent users
-            $log_query = "INSERT INTO bac_log (user_id, target_id, ip_address) VALUES 
-                        ({$current_user_id}, {$target_id}, '{$ip}')";
-            mysqli_query($GLOBALS["___mysqli_ston"], $log_query);
+            // Log the access attempt using prepared statement with IP validation
+            $raw_ip = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['REMOTE_ADDR'];
+            $ip = trim(explode(',', $raw_ip)[0]);
+            if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+                $ip = '0.0.0.0';
+            }
+            $target_id = $user_exists ? $id : 0;
+            $log_stmt = mysqli_prepare($GLOBALS["___mysqli_ston"],
+                "INSERT INTO bac_log (user_id, target_id, ip_address) VALUES (?, ?, ?)");
+            if ($log_stmt) {
+                mysqli_stmt_bind_param($log_stmt, "iis", $current_user_id, $target_id, $ip);
+                mysqli_stmt_execute($log_stmt);
+                mysqli_stmt_close($log_stmt);
+            }
         } catch (Exception $e) {
             // Silently fail if logging doesn't work
         }

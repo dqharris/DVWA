@@ -74,11 +74,19 @@ if (isset($_GET['action']) && isset($_GET['user_id'])) {
             }
             
             // Log the access attempt
-            $ip = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['REMOTE_ADDR'];
-            $target_id = $user_exists ? $id : 0; // Use 0 for non-existent users
-            $log_query = "INSERT INTO bac_log (user_id, target_id, ip_address) VALUES 
-                        ({$current_user_id}, {$target_id}, '{$ip}')";
-            mysqli_query($GLOBALS["___mysqli_ston"], $log_query);
+            $raw_ip = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['REMOTE_ADDR'];
+            $ip = trim(explode(',', $raw_ip)[0]);
+            if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+                $ip = '0.0.0.0';
+            }
+            $target_id = $user_exists ? $id : 0;
+            $stmt = mysqli_prepare($GLOBALS["___mysqli_ston"],
+                "INSERT INTO bac_log (user_id, target_id, ip_address) VALUES (?, ?, ?)");
+            if ($stmt) {
+                mysqli_stmt_bind_param($stmt, "iis", $current_user_id, $target_id, $ip);
+                mysqli_stmt_execute($stmt);
+                mysqli_stmt_close($stmt);
+            }
         } catch (Exception $e) {
             // Silently fail if logging doesn't work
         }
@@ -91,6 +99,8 @@ $html .= "<div class='info-banner'>Current Role: {$role}</div>";
 
 // Set initial role cookie if not exists
 if (!isset($_COOKIE['user_role'])) {
-    setcookie('user_role', 'regular_user', time() + 3600, '/');
+    setcookie('user_role', 'regular_user', [
+        'expires' => time() + 3600, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict'
+    ]);
 }
 ?>
