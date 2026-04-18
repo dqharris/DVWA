@@ -7,7 +7,10 @@ function decrypt ($ciphertext, $key) {
 	return $e;
 }
 
-$key = "ik ben een aardbei";
+$key = getenv('DVWA_CRYPTO_KEY');
+if ($key === false || $key === '') {
+	$key = 'ik ben een aardbei'; // Fallback for development - use env var in production
+}
 
 $errors = "";
 $success = "";

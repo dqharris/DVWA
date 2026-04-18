@@ -223,7 +223,16 @@ function dvwaSecurityLevelSet( $pSecurityLevel ) {
 		$httponly = false;
 	}
 
-	setcookie( 'security', $pSecurityLevel, 0, "/", "", false, $httponly );
+	$secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+		|| (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+	setcookie( 'security', $pSecurityLevel, [
+		'expires'  => 0,
+		'path'     => '/',
+		'domain'   => '',
+		'secure'   => $secure,
+		'httponly' => $httponly,
+		'samesite' => 'Strict',
+	] );
 	$_COOKIE['security'] = $pSecurityLevel;
 }
 
@@ -393,7 +402,7 @@ function dvwaHtmlEcho( $pPage ) {
 	<head>
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars($pPage[ 'title' ], ENT_QUOTES, 'UTF-8') . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/main.css\" />
 
@@ -466,7 +475,7 @@ function dvwaHelpHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars($pPage[ 'title' ], ENT_QUOTES, 'UTF-8') . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/help.css\" />
 
@@ -502,7 +511,7 @@ function dvwaSourceHtmlEcho( $pPage ) {
 
 		<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />
 
-		<title>{$pPage[ 'title' ]}</title>
+		<title>" . htmlspecialchars($pPage[ 'title' ], ENT_QUOTES, 'UTF-8') . "</title>
 
 		<link rel=\"stylesheet\" type=\"text/css\" href=\"" . DVWA_WEB_PAGE_TO_ROOT . "dvwa/css/source.css\" />
 
@@ -601,6 +610,11 @@ function dvwaDatabaseConnect() {
 
 
 function dvwaRedirect( $pLocation ) {
+	// Validate redirect target: only allow relative paths to prevent open redirect
+	$parsed = parse_url($pLocation);
+	if ( isset($parsed['scheme']) || isset($parsed['host']) ) {
+		$pLocation = DVWA_WEB_PAGE_TO_ROOT . 'index.php';
+	}
 	session_commit();
 	header( "Location: {$pLocation}" );
 	exit;
@@ -648,7 +662,7 @@ function generateSessionToken() {  # Generate a brand new (CSRF) token
 	if( isset( $_SESSION[ 'session_token' ] ) ) {
 		destroySessionToken();
 	}
-	$_SESSION[ 'session_token' ] = md5( uniqid() );
+	$_SESSION[ 'session_token' ] = bin2hex( random_bytes( 32 ) );
 }
 
 function destroySessionToken() {  # Destroy any session with the name 'session_token'

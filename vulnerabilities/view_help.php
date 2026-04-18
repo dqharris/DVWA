@@ -15,14 +15,28 @@ if (array_key_exists ("id", $_GET) &&
 	$security = $_GET[ 'security' ];
 	$locale = $_GET[ 'locale' ];
 
-	ob_start();
-	if ($locale == 'en') {
-		eval( '?>' . file_get_contents( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.php" ) . '<?php ' );
+	// Whitelist valid vulnerability IDs to prevent path traversal
+	$valid_ids = array( 'fi', 'brute', 'csrf', 'exec', 'sqli', 'sqli_blind', 'upload',
+		'xss_r', 'xss_s', 'weak_id', 'javascript', 'authbypass', 'open_redirect',
+		'bac', 'captcha', 'api', 'cryptography' );
+	// Whitelist valid locales to prevent path traversal
+	$valid_locales = array( 'en', 'zh' );
+
+	if ( !in_array( $id, $valid_ids, true ) || !in_array( $locale, $valid_locales, true ) ) {
+		$help = "<p>Not Found</p>";
 	} else {
-		eval( '?>' . file_get_contents( DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.{$locale}.php" ) . '<?php ' );
+		ob_start();
+		if ($locale == 'en') {
+			$help_path = DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.php";
+		} else {
+			$help_path = DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/{$id}/help/help.{$locale}.php";
+		}
+		if ( file_exists( $help_path ) ) {
+			include( $help_path );
+		}
+		$help = ob_get_contents();
+		ob_end_clean();
 	}
-	$help = ob_get_contents();
-	ob_end_clean();
 } else {
 	$help = "<p>Not Found</p>";
 }

@@ -1,20 +1,29 @@
 <?php
 function encrypt ($plaintext, $key) {
-	$e = openssl_encrypt($plaintext, 'aes-128-ecb', $key, OPENSSL_PKCS1_PADDING);
+	$ivLen = openssl_cipher_iv_length('aes-128-cbc');
+	$iv = openssl_random_pseudo_bytes($ivLen);
+	$e = openssl_encrypt($plaintext, 'aes-128-cbc', $key, OPENSSL_RAW_DATA, $iv);
 	if ($e === false) {
 		throw new Exception ("Encryption failed");
 	}
-	return $e;
+	return base64_encode($iv . $e);
 }
 function decrypt ($ciphertext, $key) {
-	$e = openssl_decrypt($ciphertext, 'aes-128-ecb', $key, OPENSSL_PKCS1_PADDING);
+	$decoded = base64_decode($ciphertext);
+	$ivLen = openssl_cipher_iv_length('aes-128-cbc');
+	$iv = substr($decoded, 0, $ivLen);
+	$encrypted = substr($decoded, $ivLen);
+	$e = openssl_decrypt($encrypted, 'aes-128-cbc', $key, OPENSSL_RAW_DATA, $iv);
 	if ($e === false) {
 		throw new Exception ("Decryption failed");
 	}
 	return $e;
 }
 
-$key = "ik ben een aardbei";
+$key = getenv('DVWA_CRYPTO_KEY');
+if ($key === false || $key === '') {
+	$key = 'ik ben een aardbei'; // Fallback for development - use env var in production
+}
 
 $sooty_plaintext  = '{"user":"sooty",';
 $sooty_plaintext .= '"ex":1723620672,';
