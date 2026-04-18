@@ -12,6 +12,19 @@ if (array_key_exists ("id", $_GET) && array_key_exists ("security", $_GET)) {
 	$id       = $_GET[ 'id' ];
 	$security = $_GET[ 'security' ];
 
+	// Allowlist validation to prevent path traversal
+	$allowed_ids = array(
+		'fi', 'brute', 'csrf', 'exec', 'sqli', 'sqli_blind',
+		'upload', 'xss_r', 'xss_s', 'weak_id', 'javascript',
+		'authbypass', 'open_redirect', 'bac',
+	);
+	$allowed_security = array( 'low', 'medium', 'high', 'impossible' );
+
+	if (!in_array($id, $allowed_ids, true) || !in_array($security, $allowed_security, true)) {
+		$page['body'] = "<p>Not found</p>";
+		dvwaSourceHtmlEcho($page);
+		exit;
+	}
 
 	switch ($id) {
 		case "fi" :

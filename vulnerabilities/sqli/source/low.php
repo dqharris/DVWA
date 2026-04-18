@@ -6,9 +6,11 @@ if( isset( $_REQUEST[ 'Submit' ] ) ) {
 
 	switch ($_DVWA['SQLI_DB']) {
 		case MYSQL:
-			// Check database
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = '$id';";
-			$result = mysqli_query($GLOBALS["___mysqli_ston"],  $query ) or die( '<pre>' . ((is_object($GLOBALS["___mysqli_ston"])) ? mysqli_error($GLOBALS["___mysqli_ston"]) : (($___mysqli_res = mysqli_connect_error()) ? $___mysqli_res : false)) . '</pre>' );
+			// Check database using prepared statement to prevent SQL injection
+			$stmt = mysqli_prepare($GLOBALS["___mysqli_ston"], "SELECT first_name, last_name FROM users WHERE user_id = ?");
+			mysqli_stmt_bind_param($stmt, "s", $id);
+			mysqli_stmt_execute($stmt);
+			$result = mysqli_stmt_get_result($stmt);
 
 			// Get results
 			while( $row = mysqli_fetch_assoc( $result ) ) {
@@ -20,6 +22,7 @@ if( isset( $_REQUEST[ 'Submit' ] ) ) {
 				$html .= "<pre>ID: {$id}<br />First name: {$first}<br />Surname: {$last}</pre>";
 			}
 
+			mysqli_stmt_close($stmt);
 			mysqli_close($GLOBALS["___mysqli_ston"]);
 			break;
 		case SQLITE:
@@ -28,12 +31,15 @@ if( isset( $_REQUEST[ 'Submit' ] ) ) {
 			#$sqlite_db_connection = new SQLite3($_DVWA['SQLITE_DB']);
 			#$sqlite_db_connection->enableExceptions(true);
 
-			$query  = "SELECT first_name, last_name FROM users WHERE user_id = '$id';";
-			#print $query;
+			// Use prepared statement for SQLite to prevent SQL injection
+			$stmt = $sqlite_db_connection->prepare("SELECT first_name, last_name FROM users WHERE user_id = :id");
+			$stmt->bindValue(':id', $id, SQLITE3_TEXT);
 			try {
-				$results = $sqlite_db_connection->query($query);
+				$results = $stmt->execute();
 			} catch (Exception $e) {
-				echo 'Caught exception: ' . $e->getMessage();
+				// Log error internally without exposing details to user
+				error_log('SQLite query exception: ' . $e->getMessage());
+				$html .= '<pre>An error occurred while processing your request.</pre>';
 				exit();
 			}
 
@@ -47,7 +53,9 @@ if( isset( $_REQUEST[ 'Submit' ] ) ) {
 					$html .= "<pre>ID: {$id}<br />First name: {$first}<br />Surname: {$last}</pre>";
 				}
 			} else {
-				echo "Error in fetch ".$sqlite_db->lastErrorMsg();
+				// Log error internally without exposing server details
+				error_log("SQLite fetch error");
+				$html .= '<pre>An error occurred while processing your request.</pre>';
 			}
 			break;
 	} 
